@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, orientation=landscape">
+<title>Forest Quest</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #0a0a0a;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #gameWrapper {
+    width: 100vw; height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0a0a0a;
+  }
+  #gameCanvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #ui-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  #hud {
+    position: absolute;
+    top: 8px; left: 8px;
+    pointer-events: none;
+  }
+  #dialogue-box {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 70%;
+    max-width: 500px;
+    background: rgba(10,20,10,0.95);
+    border: 3px solid #4a8c4a;
+    border-radius: 4px;
+    padding: 10px 14px;
+    display: none;
+    pointer-events: none;
+    z-index: 20;
+  }
+  #dialogue-name {
+    color: #7fff7f;
+    font-size: 11px;
+    font-weight: bold;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  #dialogue-text {
+    color: #c8e6c8;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  #quest-log {
+    position: absolute;
+    top: 8px; right: 8px;
+    width: 160px;
+    background: rgba(10,20,10,0.9);
+    border: 2px solid #4a8c4a;
+    border-radius: 3px;
+    padding: 6px 8px;
+    pointer-events: none;
+  }
+  #quest-log h3 {
+    color: #7fff7f;
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #4a8c4a;
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+  }
+  .quest-item {
+    color: #9dc49d;
+    font-size: 9px;
+    line-height: 1.6;
+    padding-left: 6px;
+  }
+  .quest-item.done { color: #4a8c4a; text-decoration: line-through; }
+  .quest-item::before { content: '▸ '; color: #7fff7f; }
+  .quest-item.done::before { content: '✓ '; }
+  #notification {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(10,20,10,0.95);
+    border: 3px solid #ffd700;
+    border-radius: 4px;
+    padding: 12px 20px;
+    color: #ffd700;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+    display: none;
+    pointer-events: none;
+    z-index: 30;
+    animation: notifFade 2.5s ease-in-out forwards;
+  }
+  @keyframes notifFade {
+    0% { opacity:0; transform: translate(-50%,-60%); }
+    15% { opacity:1; transform: translate(-50%,-50%); }
+    70% { opacity:1; }
+    100% { opacity:0; transform: translate(-50%,-50%); }
+  }
+  /* D-pad */
+  #dpad {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    width: 108px;
+    height: 108px;
+    pointer-events: all;
+  }
+  .dpad-btn {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    background: rgba(30,60,30,0.85);
+    border: 2px solid #4a8c4a;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #7fff7f;
+    font-size: 14px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.05s;
+    pointer-events: all;
+  }
+  .dpad-btn:active, .dpad-btn.pressed { background: rgba(60,120,60,0.95); }
+  #btn-up    { top: 0;   left: 37px; }
+  #btn-down  { bottom: 0; left: 37px; }
+  #btn-left  { left: 0;  top: 37px; }
+  #btn-right { right: 0; top: 37px; }
+  #btn-center { left: 37px; top: 37px; background: rgba(20,40,20,0.7); border-color: #3a6c3a; }
+  /* Action buttons */
+  #action-btns {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    width: 90px;
+    height: 90px;
+    pointer-events: all;
+  }
+  .action-btn {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: bold;
+    font-family: 'Courier New', monospace;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    border: 2px solid;
+    pointer-events: all;
+    transition: transform 0.05s;
+    letter-spacing: 0.5px;
+  }
+  .action-btn:active { transform: scale(0.9); }
+  #btn-a {
+    background: rgba(0,80,0,0.85);
+    border-color: #00cc00;
+    color: #00ff00;
+    right: 0; top: 26px;
+  }
+  #btn-b {
+    background: rgba(80,40,0,0.85);
+    border-color: #cc6600;
+    color: #ff9900;
+    left: 0; top: 26px;
+  }
+  /* Title screen */
+  #title-screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,8,0,0.97);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    pointer-events: all;
+  }
+  #title-screen h1 {
+    color: #7fff7f;
+    font-size: 28px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    text-shadow: 0 0 20px #00ff00, 0 0 40px #004400;
+    margin-bottom: 6px;
+  }
+  #title-screen .sub {
+    color: #4a8c4a;
+    font-size: 11px;
+    letter-spacing: 3px;
+    margin-bottom: 30px;
+  }
+  #title-screen .start-btn {
+    background: #1a3c1a;
+    border: 2px solid #7fff7f;
+    color: #7fff7f;
+    padding: 10px 28px;
+    font-size: 13px;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 2px;
+    cursor: pointer;
+    animation: blink 1s step-end infinite;
+    pointer-events: all;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  #title-screen .hint {
+    color: #3a6c3a;
+    font-size: 9px;
+    margin-top: 18px;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+  <canvas id="gameCanvas"></canvas>
+  <div id="ui-overlay">
+    <div id="hud"></div>
+    <div id="quest-log">
+      <h3>Quests</h3>
+      <div id="quest-items"></div>
+    </div>
+    <div id="dialogue-box">
+      <div id="dialogue-name"></div>
+      <div id="dialogue-text"></div>
+    </div>
+    <div id="notification"></div>
+    <!-- D-pad -->
+    <div id="dpad">
+      <div class="dpad-btn" id="btn-up">▲</div>
+      <div class="dpad-btn" id="btn-down">▼</div>
+      <div class="dpad-btn" id="btn-left">◀</div>
+      <div class="dpad-btn" id="btn-right">▶</div>
+      <div class="dpad-btn" id="btn-center"></div>
+    </div>
+    <!-- Action buttons -->
+    <div id="action-btns">
+      <div class="action-btn" id="btn-a">A<br><span style="font-size:7px">ACT</span></div>
+      <div class="action-btn" id="btn-b">B<br><span style="font-size:7px">ATK</span></div>
+    </div>
+    <!-- Title screen -->
+    <div id="title-screen">
+      <h1>Forest Quest</h1>
+      <div class="sub">— A Legend of the Green Wood —</div>
+      <button class="start-btn" id="start-btn">▶ PRESS START</button>
+      <div class="hint">Collect all 5 treasures · Complete quests · Defeat enemies</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// FOREST QUEST — Zelda-style top-down RPG
+// ============================================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Responsive sizing
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  canvas.width = w;
+  canvas.height = h;
+}
+resize();
+window.addEventListener('resize', () => { resize(); });
+
+// ---- TILE DEFINITIONS ----
+const T = {
+  GRASS:   0,
+  TREE:    1,
+  WATER:   2,
+  PATH:    3,
+  FLOWER:  4,
+  BUSH:    5,
+  CHEST:   6,
+  STONE:   7,
+  TALL_GRASS: 8,
+  HOUSE:   9,
+  SIGN:    10,
+  CAVE:    11,
+  BRIDGE:  12,
+  FENCE:   13,
+};
+
+const TILE_SIZE = 32;
+const MAP_W = 40, MAP_H = 28;
+
+// ---- MAP LAYOUT ----
+// 0=grass,1=tree,2=water,3=path,4=flower,5=bush,6=chest,7=stone,8=tall grass,9=house,10=sign,11=cave,12=bridge,13=fence
+const RAW_MAP = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,0,0,0,4,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1],
+  [1,0,9,0,0,0,0,0,0,0,0,1,1,0,0,4,0,0,0,0,0,0,0,0,8,8,0,0,0,0,0,0,0,1,1,1,1,1,1,1],
+  [1,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,8,8,3,3,3,3,0,0,0,0,1,1,1,1,1,1],
+  [1,0,0,0,0,0,0,0,5,5,0,0,0,0,0,0,5,0,0,3,0,0,0,3,0,0,3,0,0,3,0,0,0,0,1,1,1,1,1,1],
+  [1,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,3,0,0,3,0,0,3,0,0,4,0,0,0,1,1,1,1],
+  [1,0,0,3,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,3,0,4,0,3,3,3,3,0,0,3,0,0,0,0,0,0,1,1,1,1],
+  [1,0,0,3,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,3,0,0,3,0,0,0,1,1,0,0,1,1,1],
+  [1,0,0,3,0,1,1,0,5,0,0,0,0,1,0,0,0,0,0,3,0,0,7,0,0,0,3,0,0,3,1,1,0,1,1,0,0,0,1,1],
+  [1,0,0,3,0,0,0,0,0,0,0,6,0,1,0,0,0,0,0,3,0,0,0,0,0,0,3,0,0,3,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,3,0,0,0,0,0,0,3,0,0,3,0,4,0,0,0,0,0,0,0,1],
+  [1,0,0,3,0,0,5,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,0,0,3,0,0,0,0,0,0,0,6,0,1],
+  [1,0,0,3,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,1,0,0,0,0,0,0,1],
+  [1,4,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,1,0,0,0,0,0,0,1],
+  [1,0,0,3,3,3,3,3,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,3,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,3,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,3,0,0,0,0,0,8,8,8,0,1],
+  [1,0,0,0,0,0,4,0,0,0,0,0,0,3,2,2,2,2,2,12,2,2,2,2,2,2,0,0,0,3,0,0,0,0,0,8,8,8,0,1],
+  [1,0,9,0,0,0,0,0,0,0,0,0,0,3,2,2,2,2,2,12,2,2,2,2,2,2,0,0,0,3,3,3,3,3,3,3,3,3,3,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,3,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,3,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,0,5,0,0,0,0,0,0,7,0,0,0,3,2,2,2,2,2,2,2,2,2,2,2,2,5,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,3,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,6,0,0,0,0,4,0,3,1],
+  [1,0,0,0,0,4,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,0,0,0,0,0,0,0,0,0,11,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,0,4,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,6,0,0,0,0,0,0,0,0,0,0,0,0,0,3,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+
+// Chest locations and their loot
+const CHEST_DATA = [
+  { mx:11, my:9,  loot:'Old Coin',    collected:false, id:'chest1' },
+  { mx:37, my:11, loot:'Ruby Gem',    collected:false, id:'chest2' },
+  { mx:21, my:21, loot:'Forest Key',  collected:false, id:'chest3' },
+  { mx:24, my:25, loot:'Gold Ring',   collected:false, id:'chest4' },
+  { mx:31, my:21, loot:'Emerald Orb', collected:false, id:'chest5' },  // fixed position
+];
+
+// NPC data
+const NPCS = [
+  { mx:3, my:2, name:'Village Elder', dir:2, talk:[
+    "Welcome, brave traveler! Our village is in danger.",
+    "Strange creatures have appeared in the eastern forest.",
+    "Seek out the 5 hidden treasures to break the curse!"
+  ]},
+  { mx:2, my:17, name:'Old Fisher', dir:0, talk:[
+    "The river has strange glowing fish lately...",
+    "I found something shiny under the old bridge!",
+    "Be careful around the deep waters to the east."
+  ]},
+  { mx:32, my:2, name:'Lost Traveler', dir:2, talk:[
+    "I've been wandering for days...",
+    "I heard there's a cave to the south with secrets!",
+    "The elder in the west village may know more."
+  ]},
+];
+
+// Enemy data
+const ENEMIES = [
+  { mx:20, my:6, type:'slime', hp:3, maxHp:3, alive:true, id:'e1', dx:0, dy:0, timer:0 },
+  { mx:8, my:20, type:'slime', hp:3, maxHp:3, alive:true, id:'e2', dx:0, dy:0, timer:0 },
+  { mx:35, my:15, type:'goblin', hp:5, maxHp:5, alive:true, id:'e3', dx:0, dy:0, timer:0 },
+  { mx:27, my:12, type:'slime', hp:3, maxHp:3, alive:true, id:'e4', dx:0, dy:0, timer:0 },
+  { mx:15, my:22, type:'goblin', hp:5, maxHp:5, alive:true, id:'e5', dx:0, dy:0, timer:0 },
+];
+
+// Sign texts
+const SIGNS = [
+  { mx:4, my:3, text:"→ Eastern Forest\n↓ River Crossing" },
+];
+
+// Cave areas (teleport)
+const CAVES = [
+  { mx:10, my:24, text:"A dark cave entrance... (chest inside!)" },
+];
+
+// ---- QUESTS ----
+const QUESTS = [
+  { id:'q1', text:'Find 5 treasures', done: false, check: (g) => g.inventory.length >= 5 },
+  { id:'q2', text:'Talk to Elder', done: false, check: (g) => g.talkedTo.has('Village Elder') },
+  { id:'q3', text:'Defeat 3 enemies', done: false, check: (g) => g.kills >= 3 },
+  { id:'q4', text:'Cross the bridge', done: false, check: (g) => g.crossedBridge },
+  { id:'q5', text:'Find the cave', done: false, check: (g) => g.foundCave },
+];
+
+// ---- GAME STATE ----
+const game = {
+  running: false,
+  px: 5.5, py: 5.5,   // player map coords (float)
+  pdir: 2,             // 0=up,1=left,2=down,3=right
+  pframe: 0,
+  frameTimer: 0,
+  hp: 6, maxHp: 6,
+  inventory: [],
+  kills: 0,
+  talkedTo: new Set(),
+  crossedBridge: false,
+  foundCave: false,
+  map: RAW_MAP.map(r => [...r]),
+  chests: CHEST_DATA.map(c => ({...c})),
+  npcs: NPCS.map(n => ({...n, talkIdx:0})),
+  enemies: ENEMIES.map(e => ({...e})),
+  dialogueOpen: false,
+  dialogueName: '',
+  dialogueText: '',
+  invincible: 0,
+  attackAnim: 0,
+  attackDir: 2,
+  notifications: [],
+  camera: { x:0, y:0 },
+  keys: { up:false, down:false, left:false, right:false },
+  moveDelay: 0,
+  particles: [],
+  time: 0,
+};
+
+// ---- INPUT ----
+const keys = { up:false, down:false, left:false, right:false, action:false, attack:false };
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if(e.key==='ArrowUp'||e.key==='w') keys.up=true;
+  if(e.key==='ArrowDown'||e.key==='s') keys.down=true;
+  if(e.key==='ArrowLeft'||e.key==='a') keys.left=true;
+  if(e.key==='ArrowRight'||e.key==='d') keys.right=true;
+  if(e.key===' '||e.key==='z') keys.action=true;
+  if(e.key==='x'||e.key==='Enter') keys.attack=true;
+});
+document.addEventListener('keyup', e => {
+  if(e.key==='ArrowUp'||e.key==='w') keys.up=false;
+  if(e.key==='ArrowDown'||e.key==='s') keys.down=false;
+  if(e.key==='ArrowLeft'||e.key==='a') keys.left=false;
+  if(e.key==='ArrowRight'||e.key==='d') keys.right=false;
+  if(e.key===' '||e.key==='z') keys.action=false;
+  if(e.key==='x'||e.key==='Enter') keys.attack=false;
+});
+
+// Touch D-pad
+function dpadBtn(id, key) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e => { e.preventDefault(); keys[key]=true; el.classList.add('pressed'); }, {passive:false});
+  el.addEventListener('touchend', e => { e.preventDefault(); keys[key]=false; el.classList.remove('pressed'); }, {passive:false});
+  el.addEventListener('mousedown', () => { keys[key]=true; });
+  el.addEventListener('mouseup', () => { keys[key]=false; });
+}
+dpadBtn('btn-up','up'); dpadBtn('btn-down','down');
+dpadBtn('btn-left','left'); dpadBtn('btn-right','right');
+
+document.getElementById('btn-a').addEventListener('touchstart', e=>{ e.preventDefault(); keys.action=true; },{passive:false});
+document.getElementById('btn-a').addEventListener('touchend', e=>{ e.preventDefault(); keys.action=false; },{passive:false});
+document.getElementById('btn-a').addEventListener('mousedown', ()=>keys.action=true);
+document.getElementById('btn-a').addEventListener('mouseup', ()=>keys.action=false);
+
+document.getElementById('btn-b').addEventListener('touchstart', e=>{ e.preventDefault(); keys.attack=true; },{passive:false});
+document.getElementById('btn-b').addEventListener('touchend', e=>{ e.preventDefault(); keys.attack=false; },{passive:false});
+document.getElementById('btn-b').addEventListener('mousedown', ()=>keys.attack=true);
+document.getElementById('btn-b').addEventListener('mouseup', ()=>keys.attack=false);
+
+// ---- COLLISION ----
+function isWalkable(mx, my) {
+  const ix = Math.floor(mx), iy = Math.floor(my);
+  if(ix<0||iy<0||ix>=MAP_W||iy>=MAP_H) return false;
+  const t = game.map[iy][ix];
+  if([T.TREE, T.STONE, T.HOUSE, T.FENCE].includes(t)) return false;
+  if(t === T.WATER) return false;
+  // enemy blocking
+  for(const e of game.enemies) {
+    if(e.alive && Math.floor(e.mx)===ix && Math.floor(e.my)===iy) return false;
+  }
+  return true;
+}
+
+function isSolidNoEnemy(mx, my) {
+  const ix = Math.floor(mx), iy = Math.floor(my);
+  if(ix<0||iy<0||ix>=MAP_W||iy>=MAP_H) return true;
+  const t = game.map[iy][ix];
+  return [T.TREE, T.STONE, T.HOUSE, T.FENCE, T.WATER].includes(t);
+}
+
+// ---- NOTIFICATIONS ----
+function showNotif(text) {
+  const el = document.getElementById('notification');
+  el.textContent = text;
+  el.style.display = 'block';
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = 'notifFade 2.5s ease-in-out forwards';
+  setTimeout(()=>{ el.style.display='none'; }, 2500);
+}
+
+// ---- DIALOGUE ----
+function showDialogue(name, text) {
+  game.dialogueOpen = true;
+  document.getElementById('dialogue-box').style.display = 'block';
+  document.getElementById('dialogue-name').textContent = name;
+  document.getElementById('dialogue-text').textContent = text;
+}
+function hideDialogue() {
+  game.dialogueOpen = false;
+  document.getElementById('dialogue-box').style.display = 'none';
+}
+
+// ---- QUEST UI ----
+function updateQuestUI() {
+  const el = document.getElementById('quest-items');
+  el.innerHTML = QUESTS.map(q => {
+    const done = q.check(game);
+    return `<div class="quest-item${done?' done':''}">${q.text}</div>`;
+  }).join('');
+}
+
+// ---- HUD ----
+function drawHUD() {
+  // drawn on canvas
+  const s = TILE_SIZE * (canvas.height / (MAP_H * TILE_SIZE));
+  ctx.save();
+  // HP hearts
+  const hx = 10, hy = 10;
+  for(let i=0;i<game.maxHp/2;i++){
+    const full = game.hp >= (i*2+2);
+    const half = game.hp === (i*2+1);
+    ctx.font = '16px serif';
+    ctx.fillStyle = full ? '#ff4444' : (half ? '#ff8888' : '#333');
+    ctx.fillText('♥', hx + i*20, hy+14);
+  }
+  // Treasure count
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 12px Courier New';
+  ctx.fillText(`💎 ${game.inventory.length}/5`, hx, hy+32);
+  ctx.restore();
+}
+
+// ---- PARTICLE EFFECTS ----
+function spawnParticles(wx, wy, color, count=6) {
+  for(let i=0;i<count;i++){
+    game.particles.push({
+      x:wx, y:wy,
+      vx:(Math.random()-0.5)*3,
+      vy:(Math.random()-0.5)*3,
+      life:1,
+      color,
+      size: 3+Math.random()*4,
+    });
+  }
+}
+
+// ---- DRAWING HELPERS ----
+const COLORS = {
+  grass:    '#3a7d44',
+  grass2:   '#2d6335',
+  tree_top: '#1a5c1a',
+  tree_trunk:'#5c3a1a',
+  water:    '#1a5c8c',
+  water2:   '#1a4f7a',
+  path:     '#c8a870',
+  path2:    '#b8986a',
+  flower:   ['#ff6688','#ffdd44','#ff44aa','#aaffaa'],
+  bush:     '#1a7a1a',
+  stone:    '#888',
+  tall_grass:'#2a6a2a',
+  bridge:   '#8B6914',
+};
+
+function worldToScreen(mx, my) {
+  return {
+    x: (mx - game.camera.x) * TILE_SIZE,
+    y: (my - game.camera.y) * TILE_SIZE,
+  };
+}
+
+function drawTile(tx, ty, tileType, wx, wy) {
+  const ts = TILE_SIZE;
+  const t = game.time;
+  switch(tileType) {
+    case T.GRASS:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      break;
+    case T.TREE:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      // trunk
+      ctx.fillStyle = COLORS.tree_trunk;
+      ctx.fillRect(wx+11,wy+18,10,14);
+      // canopy
+      ctx.fillStyle = COLORS.tree_top;
+      ctx.beginPath();
+      ctx.arc(wx+16,wy+13,13,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = '#124a12';
+      ctx.beginPath();
+      ctx.arc(wx+12,wy+16,8,0,Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(wx+20,wy+16,8,0,Math.PI*2);
+      ctx.fill();
+      break;
+    case T.WATER: {
+      const wave = Math.sin(t*0.05 + tx*0.5 + ty*0.3)*2;
+      ctx.fillStyle = COLORS.water;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle = COLORS.water2;
+      ctx.fillRect(wx,wy+8+wave,ts,4);
+      ctx.fillRect(wx,wy+18+wave,ts,4);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(wx+4,wy+6+wave,ts-8,2);
+      break;
+    }
+    case T.PATH:
+      ctx.fillStyle = ((tx+ty)%3===0) ? COLORS.path : COLORS.path2;
+      ctx.fillRect(wx,wy,ts,ts);
+      break;
+    case T.FLOWER:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle = COLORS.flower[(tx*3+ty*7)%4];
+      ctx.beginPath();
+      ctx.arc(wx+16,wy+16,4,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle='#ffff44';
+      ctx.beginPath();
+      ctx.arc(wx+16,wy+16,2,0,Math.PI*2);
+      ctx.fill();
+      break;
+    case T.BUSH:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle = COLORS.bush;
+      ctx.beginPath();
+      ctx.arc(wx+10,wy+18,8,0,Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(wx+22,wy+18,8,0,Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(wx+16,wy+13,7,0,Math.PI*2);
+      ctx.fill();
+      break;
+    case T.CHEST: {
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      const ch = game.chests.find(c=>c.mx===tx&&c.my===ty);
+      if(ch && ch.collected) {
+        ctx.fillStyle='#5c3a0a';
+        ctx.fillRect(wx+6,wy+12,20,12);
+        ctx.fillStyle='#3a2008';
+        ctx.fillRect(wx+6,wy+12,20,4);
+      } else {
+        ctx.fillStyle='#c8860a';
+        ctx.fillRect(wx+6,wy+10,20,14);
+        ctx.fillStyle='#ffd700';
+        ctx.fillRect(wx+6,wy+10,20,6);
+        ctx.fillStyle='#888';
+        ctx.fillRect(wx+13,wy+15,6,4);
+        // glow
+        const gl = 0.5+Math.sin(t*0.1)*0.3;
+        ctx.fillStyle=`rgba(255,220,0,${gl*0.3})`;
+        ctx.beginPath();
+        ctx.arc(wx+16,wy+18,10,0,Math.PI*2);
+        ctx.fill();
+      }
+      break;
+    }
+    case T.STONE:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle='#777';
+      ctx.beginPath();
+      ctx.ellipse(wx+16,wy+18,11,8,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle='#999';
+      ctx.beginPath();
+      ctx.ellipse(wx+14,wy+16,9,6,0,0,Math.PI*2);
+      ctx.fill();
+      break;
+    case T.TALL_GRASS:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle = COLORS.tall_grass;
+      ctx.fillRect(wx+4,wy+10,4,20);
+      ctx.fillRect(wx+10,wy+8,4,22);
+      ctx.fillRect(wx+16,wy+11,4,20);
+      ctx.fillRect(wx+22,wy+9,4,21);
+      break;
+    case T.HOUSE:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      // walls
+      ctx.fillStyle='#d4a86a';
+      ctx.fillRect(wx+4,wy+14,24,18);
+      // roof
+      ctx.fillStyle='#8B3A3A';
+      ctx.beginPath();
+      ctx.moveTo(wx+2,wy+16);
+      ctx.lineTo(wx+16,wy+4);
+      ctx.lineTo(wx+30,wy+16);
+      ctx.closePath();
+      ctx.fill();
+      // door
+      ctx.fillStyle='#5c3a1a';
+      ctx.fillRect(wx+13,wy+24,6,8);
+      // window
+      ctx.fillStyle='#aaddff';
+      ctx.fillRect(wx+6,wy+18,7,6);
+      break;
+    case T.SIGN:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle='#8B6914';
+      ctx.fillRect(wx+14,wy+16,4,14);
+      ctx.fillStyle='#c8a850';
+      ctx.fillRect(wx+8,wy+10,16,10);
+      ctx.strokeStyle='#8B6914';
+      ctx.lineWidth=1;
+      ctx.strokeRect(wx+8,wy+10,16,10);
+      ctx.fillStyle='#5c3a0a';
+      ctx.font='6px Courier New';
+      ctx.fillText('info',wx+10,wy+17);
+      break;
+    case T.CAVE:
+      ctx.fillStyle = ((tx+ty)%2===0) ? COLORS.grass : COLORS.grass2;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle='#333';
+      ctx.beginPath();
+      ctx.ellipse(wx+16,wy+22,12,10,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle='#111';
+      ctx.beginPath();
+      ctx.ellipse(wx+16,wy+24,8,8,0,0,Math.PI*2);
+      ctx.fill();
+      // rocky frame
+      ctx.fillStyle='#666';
+      ctx.fillRect(wx+4,wy+16,5,12);
+      ctx.fillRect(wx+23,wy+16,5,12);
+      ctx.fillRect(wx+8,wy+12,16,6);
+      break;
+    case T.BRIDGE:
+      ctx.fillStyle = COLORS.water;
+      ctx.fillRect(wx,wy,ts,ts);
+      ctx.fillStyle=COLORS.bridge;
+      ctx.fillRect(wx+1,wy+4,ts-2,8);
+      ctx.fillRect(wx+1,wy+20,ts-2,8);
+      ctx.fillStyle='#7a5a10';
+      for(let i=0;i<ts;i+=8) ctx.fillRect(wx+i,wy+4,4,24);
+      break;
+    default:
+      ctx.fillStyle='#3a7d44';
+      ctx.fillRect(wx,wy,ts,ts);
+  }
+}
+
+// Draw player
+function drawPlayer(wx, wy) {
+  const t = game.time;
+  const bob = game.keys && (keys.up||keys.down||keys.left||keys.right) ? Math.sin(t*0.3)*2 : 0;
+  const inv = game.invincible > 0 && Math.floor(t/4)%2===0;
+  if(inv) return;
+
+  ctx.save();
+  ctx.translate(wx + TILE_SIZE/2, wy + TILE_SIZE/2 + bob);
+
+  const d = game.pdir;
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0,9,8,4,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Body
+  ctx.fillStyle='#4488cc';
+  ctx.fillRect(-7,-4,14,12);
+  // Head
+  ctx.fillStyle='#f5c5a0';
+  ctx.fillRect(-5,-14,10,11);
+  // Hair / hat
+  ctx.fillStyle='#226622';
+  ctx.fillRect(-6,-16,12,5);
+  ctx.fillRect(-8,-14,3,4);
+  // Eyes
+  ctx.fillStyle='#111';
+  if(d===2){ ctx.fillRect(-3,-11,2,2); ctx.fillRect(2,-11,2,2); }
+  else if(d===0){ ctx.fillRect(-3,-11,2,2); ctx.fillRect(2,-11,2,2); ctx.fillStyle='rgba(0,0,0,0)'; }
+  else if(d===3){ ctx.fillRect(1,-11,2,2); }
+  else if(d===1){ ctx.fillRect(-3,-11,2,2); }
+  // Belt
+  ctx.fillStyle='#884422';
+  ctx.fillRect(-7,4,14,3);
+  // Legs
+  ctx.fillStyle='#224488';
+  const loff = Math.sin(t*0.3)*3;
+  ctx.fillRect(-6,8,5,8+loff);
+  ctx.fillRect(1,8,5,8-loff);
+  // Sword
+  ctx.fillStyle='#cccccc';
+  if(d===3){ ctx.fillRect(7,-8,3,12); ctx.fillStyle='#884422'; ctx.fillRect(7,2,3,4); }
+  if(d===1){ ctx.fillRect(-10,-8,3,12); ctx.fillStyle='#884422'; ctx.fillRect(-10,2,3,4); }
+  if(d===2){ ctx.fillRect(4,2,12,3); ctx.fillStyle='#884422'; ctx.fillRect(4,2,4,3); }
+  if(d===0){ ctx.fillRect(4,-14,12,3); ctx.fillStyle='#884422'; ctx.fillRect(4,-14,4,3); }
+
+  // Attack flash
+  if(game.attackAnim > 0) {
+    ctx.fillStyle=`rgba(255,255,100,${game.attackAnim/10*0.7})`;
+    ctx.beginPath();
+    ctx.arc(0,0,20,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Draw enemy
+function drawEnemy(e) {
+  if(!e.alive) return;
+  const s = worldToScreen(e.mx, e.my);
+  const wx = s.x, wy = s.y;
+  if(wx<-TILE_SIZE||wy<-TILE_SIZE||wx>canvas.width+TILE_SIZE||wy>canvas.height+TILE_SIZE) return;
+  const t = game.time;
+  const bob = Math.sin(t*0.15 + e.mx)*2;
+
+  ctx.save();
+  ctx.translate(wx+TILE_SIZE/2, wy+TILE_SIZE/2+bob);
+
+  if(e.type==='slime') {
+    ctx.fillStyle='#4488ff';
+    ctx.beginPath();
+    ctx.ellipse(0,4,11,9,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#2266dd';
+    ctx.beginPath();
+    ctx.ellipse(0,2,9,7,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.fillRect(-5,-3,3,3);
+    ctx.fillRect(2,-3,3,3);
+    ctx.fillStyle='#111';
+    ctx.fillRect(-4,-2,2,2);
+    ctx.fillRect(3,-2,2,2);
+  } else { // goblin
+    ctx.fillStyle='#44aa44';
+    ctx.fillRect(-8,-12,16,14);
+    ctx.fillStyle='#338833';
+    ctx.fillRect(-7,-20,14,10);
+    ctx.fillStyle='#fff';
+    ctx.fillRect(-5,-17,3,3);
+    ctx.fillRect(2,-17,3,3);
+    ctx.fillStyle='#111';
+    ctx.fillRect(-4,-16,2,2);
+    ctx.fillRect(3,-16,2,2);
+    // ears
+    ctx.fillStyle='#44aa44';
+    ctx.fillRect(-10,-18,4,5);
+    ctx.fillRect(6,-18,4,5);
+    // weapon
+    ctx.fillStyle='#884422';
+    ctx.fillRect(9,-20,3,14);
+  }
+
+  // HP bar
+  const bw=24, bx=-12, by=-22+( e.type==='goblin'?-2:0);
+  ctx.fillStyle='#300';
+  ctx.fillRect(bx,by,bw,4);
+  ctx.fillStyle='#f00';
+  ctx.fillRect(bx,by,bw*(e.hp/e.maxHp),4);
+
+  ctx.restore();
+}
+
+// Draw NPC
+function drawNPC(npc) {
+  const s = worldToScreen(npc.mx, npc.my);
+  const wx=s.x, wy=s.y;
+  const t = game.time;
+  ctx.save();
+  ctx.translate(wx+TILE_SIZE/2, wy+TILE_SIZE/2);
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0,9,7,3,0,0,Math.PI*2);
+  ctx.fill();
+  // body
+  ctx.fillStyle='#cc8844';
+  ctx.fillRect(-6,-2,12,10);
+  // head
+  ctx.fillStyle='#f5c5a0';
+  ctx.fillRect(-5,-12,10,11);
+  // hair
+  ctx.fillStyle='#884422';
+  ctx.fillRect(-5,-14,10,4);
+  // speech bubble
+  const blink = Math.floor(t/30)%2;
+  if(blink) {
+    ctx.fillStyle='rgba(255,255,200,0.9)';
+    ctx.beginPath();
+    ctx.roundRect(-10,-26,20,12,3);
+    ctx.fill();
+    ctx.fillStyle='#333';
+    ctx.font='9px Courier New';
+    ctx.textAlign='center';
+    ctx.fillText('!',0,-18);
+    ctx.textAlign='left';
+  }
+  ctx.restore();
+}
+
+// ---- ATTACK LOGIC ----
+let lastAttack = false;
+function handleAttack() {
+  if(keys.attack && !lastAttack) {
+    lastAttack = true;
+    game.attackAnim = 10;
+    game.attackDir = game.pdir;
+    // Check enemies in adjacent tile in facing direction
+    let tx = game.px, ty = game.py;
+    if(game.pdir===0) ty-=1;
+    if(game.pdir===2) ty+=1;
+    if(game.pdir===1) tx-=1;
+    if(game.pdir===3) tx+=1;
+    for(const e of game.enemies) {
+      if(!e.alive) continue;
+      const dist = Math.hypot(e.mx - tx, e.my - ty);
+      if(dist < 1.2) {
+        e.hp--;
+        spawnParticles(
+          (e.mx - game.camera.x + 0.5)*TILE_SIZE,
+          (e.my - game.camera.y + 0.5)*TILE_SIZE,
+          '#ff4444'
+        );
+        if(e.hp<=0) {
+          e.alive=false;
+          game.kills++;
+          showNotif(`✦ ${e.type} defeated!`);
+          spawnParticles(
+            (e.mx - game.camera.x + 0.5)*TILE_SIZE,
+            (e.my - game.camera.y + 0.5)*TILE_SIZE,
+            '#ffd700', 12
+          );
+        }
+      }
+    }
+  } else if(!keys.attack) {
+    lastAttack = false;
+  }
+}
+
+// ---- ACTION LOGIC (interact) ----
+let lastAction = false;
+function handleAction() {
+  if(keys.action && !lastAction) {
+    lastAction = true;
+    if(game.dialogueOpen) {
+      hideDialogue();
+      return;
+    }
+    // Check adjacent tile in facing direction
+    let tx = Math.floor(game.px), ty = Math.floor(game.py);
+    if(game.pdir===0) ty-=1;
+    if(game.pdir===2) ty+=1;
+    if(game.pdir===1) tx-=1;
+    if(game.pdir===3) tx+=1;
+
+    // NPC interaction
+    for(const npc of game.npcs) {
+      if(Math.abs(npc.mx-tx)<=1 && Math.abs(npc.my-ty)<=1) {
+        game.talkedTo.add(npc.name);
+        const line = npc.talk[npc.talkIdx % npc.talk.length];
+        npc.talkIdx++;
+        showDialogue(npc.name, line);
+        return;
+      }
+    }
+
+    // Sign
+    for(const sign of SIGNS) {
+      if(sign.mx===tx && sign.my===ty) {
+        showDialogue('Sign', sign.text);
+        return;
+      }
+    }
+
+    // Cave
+    for(const cave of CAVES) {
+      if(cave.mx===tx && cave.my===ty) {
+        game.foundCave=true;
+        showDialogue('Dark Cave', cave.text);
+        return;
+      }
+    }
+
+    // Chest — check player's own tile or adjacent
+    for(const ch of game.chests) {
+      const dist = Math.hypot(ch.mx-game.px, ch.my-game.py);
+      if(dist < 1.3 && !ch.collected) {
+        ch.collected=true;
+        game.map[ch.my][ch.mx]=T.CHEST; // mark as opened visually
+        game.inventory.push(ch.loot);
+        spawnParticles(
+          (ch.mx - game.camera.x + 0.5)*TILE_SIZE,
+          (ch.my - game.camera.y + 0.5)*TILE_SIZE,
+          '#ffd700', 16
+        );
+        showNotif(`💎 Found: ${ch.loot}!`);
+        showDialogue('Treasure Chest', `You found the ${ch.loot}!`);
+        return;
+      }
+    }
+  } else if(!keys.action) {
+    lastAction = false;
+  }
+}
+
+// ---- ENEMY AI ----
+function updateEnemies() {
+  const t = game.time;
+  for(const e of game.enemies) {
+    if(!e.alive) continue;
+    e.timer++;
+    const dist = Math.hypot(e.mx - game.px, e.my - game.py);
+
+    if(e.timer % 30 === 0) {
+      if(dist < 6) {
+        // Chase player
+        const dx = game.px - e.mx, dy = game.py - e.my;
+        const len = Math.hypot(dx,dy)||1;
+        const speed = e.type==='goblin' ? 0.5 : 0.35;
+        const nx = e.mx + (dx/len)*speed;
+        const ny = e.my + (dy/len)*speed;
+        if(!isSolidNoEnemy(nx, ny)) { e.mx=nx; e.my=ny; }
+      } else {
+        // Wander
+        const dirs = [[0,0.4],[0,-0.4],[0.4,0],[-0.4,0],[0,0]];
+        const d = dirs[Math.floor(Math.random()*dirs.length)];
+        const nx=e.mx+d[0], ny=e.my+d[1];
+        if(!isSolidNoEnemy(nx,ny)) { e.mx=nx; e.my=ny; }
+      }
+    }
+
+    // Damage player
+    if(dist < 0.8 && game.invincible<=0) {
+      game.hp--;
+      game.invincible=60;
+      spawnParticles(
+        (game.px - game.camera.x)*TILE_SIZE + TILE_SIZE/2,
+        (game.py - game.camera.y)*TILE_SIZE + TILE_SIZE/2,
+        '#ff4444'
+      );
+      if(game.hp<=0) {
+        game.hp=0;
+        setTimeout(()=>{
+          game.hp=game.maxHp;
+          game.px=5.5; game.py=5.5;
+          showNotif('💀 You fainted! Returned to village...');
+        }, 500);
+      }
+    }
+  }
+}
+
+// ---- CAMERA ----
+function updateCamera() {
+  const tw = canvas.width/TILE_SIZE;
+  const th = canvas.height/TILE_SIZE;
+  game.camera.x = game.px - tw/2;
+  game.camera.y = game.py - th/2;
+  game.camera.x = Math.max(0, Math.min(MAP_W - tw, game.camera.x));
+  game.camera.y = Math.max(0, Math.min(MAP_H - th, game.camera.y));
+}
+
+// ---- MOVEMENT ----
+let moveTimer = 0;
+function handleMovement() {
+  if(game.dialogueOpen) return;
+  const speed = 0.1;
+  let dx=0, dy=0;
+  if(keys.up)    { dy=-speed; game.pdir=0; }
+  if(keys.down)  { dy= speed; game.pdir=2; }
+  if(keys.left)  { dx=-speed; game.pdir=1; }
+  if(keys.right) { dx= speed; game.pdir=3; }
+  if(dx!==0&&dy!==0){ dx*=0.707; dy*=0.707; }
+  if(dx!==0||dy!==0){
+    const nx=game.px+dx, ny=game.py+dy;
+    // slide on walls
+    if(isWalkable(nx, game.py)) game.px=nx;
+    if(isWalkable(game.px, ny)) game.py=ny;
+
+    // Bridge event
+    const tile = game.map[Math.floor(game.py)][Math.floor(game.px)];
+    if(tile===T.BRIDGE) game.crossedBridge=true;
+  }
+}
+
+// ---- MAIN LOOP ----
+function update() {
+  game.time++;
+  if(game.invincible>0) game.invincible--;
+  if(game.attackAnim>0) game.attackAnim--;
+  handleMovement();
+  handleAction();
+  handleAttack();
+  updateEnemies();
+  updateCamera();
+  updateQuestUI();
+  // Update particles
+  for(let i=game.particles.length-1;i>=0;i--){
+    const p=game.particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.1; p.life-=0.04;
+    if(p.life<=0) game.particles.splice(i,1);
+  }
+}
+
+function render() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // Background fill
+  ctx.fillStyle='#1a3a1a';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  const cx=game.camera.x, cy=game.camera.y;
+  const tw=canvas.width/TILE_SIZE, th=canvas.height/TILE_SIZE;
+
+  const x0=Math.floor(cx), x1=Math.ceil(cx+tw)+1;
+  const y0=Math.floor(cy), y1=Math.ceil(cy+th)+1;
+
+  // Draw tiles
+  for(let ty=y0;ty<y1;ty++){
+    for(let tx=x0;tx<x1;tx++){
+      if(ty<0||ty>=MAP_H||tx<0||tx>=MAP_W) continue;
+      const wx=(tx-cx)*TILE_SIZE, wy=(ty-cy)*TILE_SIZE;
+      drawTile(tx,ty,game.map[ty][tx],wx,wy);
+    }
+  }
+
+  // Draw NPCs
+  for(const npc of game.npcs) {
+    const s=worldToScreen(npc.mx,npc.my);
+    if(s.x>-TILE_SIZE&&s.x<canvas.width+TILE_SIZE&&s.y>-TILE_SIZE&&s.y<canvas.height+TILE_SIZE)
+      drawNPC(npc);
+  }
+
+  // Draw enemies
+  for(const e of game.enemies) drawEnemy(e);
+
+  // Draw player
+  const ps=worldToScreen(game.px,game.py);
+  drawPlayer(ps.x,ps.y);
+
+  // Draw particles
+  for(const p of game.particles){
+    ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // HUD
+  drawHUD();
+
+  // Scanline effect (retro GameBoy feel)
+  ctx.fillStyle='rgba(0,0,0,0.06)';
+  for(let i=0;i<canvas.height;i+=4) {
+    ctx.fillRect(0,i,canvas.width,1);
+  }
+}
+
+let lastTime=0;
+function loop(ts) {
+  if(!game.running){ requestAnimationFrame(loop); return; }
+  if(ts-lastTime >= 16) {
+    update();
+    render();
+    lastTime=ts;
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---- START ----
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('title-screen').style.display='none';
+  game.running=true;
+  showNotif('🌲 Welcome to the Forest Quest!');
+  setTimeout(()=>showDialogue('Forest Quest','Find the 5 hidden treasures and complete all quests! Use A to interact, B to attack.'),1000);
+});
+document.getElementById('title-screen').addEventListener('touchstart', () => {
+  document.getElementById('start-btn').click();
+}, {passive:true});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
